@@ -1,20 +1,36 @@
-use std::fs::{self, DirEntry, File, ReadDir, read_dir};
+use std::fs::{File, read_dir};
 use std::io::BufReader;
 use std::io::Error;
 use std::io::prelude::*;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-struct Proccess {
-    pid: u32,
+struct Process {
+    pid: i32,
     name: String,
-    memory: Option<i32>,
+}
+impl Process {
+    fn build(pid: i32, name: String) -> Process {
+        Process { pid, name }
+    }
 }
 fn main() {
-    proc_list();
+    let processes = if let Ok(procs) = proc_list() {
+        procs
+    } else {
+        panic!("couldnt read the processes");
+    };
+    output(processes);
 }
-
-fn proc_list() {
-    let folders = if let Ok(readir) = read_dir("/proc") {
+fn output(processes: Vec<Process>) {
+    for proc in processes {
+        println!("|-------------------------------------------------|");
+        println!("process_id: {}", proc.pid);
+        println!("{}", proc.name);
+    }
+}
+fn proc_list() -> Result<Vec<Process>, Error> {
+    let mut processes: Vec<Process> = Vec::new();
+    let folders = if let Ok(readir) = read_dir("/proc/") {
         readir
     } else {
         panic!("shit");
@@ -22,43 +38,54 @@ fn proc_list() {
     for dir in folders {
         match dir {
             Ok(dir) => {
-                let mut path = dir.path();
-                dbg!(&path);
-                path.push("/status");
-                read_name(path);
-            }
-            Err(error) => {
-                println!("error{error}");
-            }
-        };
-    }
-}
+                let name = dir.file_name().into_string().unwrap();
+                match name.parse::<i32>() {
+                    Ok(pid) => {
+                        let mut path = dir.path();
+                        path.push("status");
+                        let p_name = read_name(path).unwrap();
+                        let proc = Process::build(pid, p_name);
 
-fn read_name(path: PathBuf) {
-    let file = match File::open(path) {
-        Ok(file) => file,
-        Err(err) => {
-            panic!("couldnt open file: {}", err);
-        }
-    };
-    let mut bufreader = BufReader::new(file);
-    let mut line = String::new(); //LA DONNE LUS EST STOCKE DANS LINE IM SO DUMB
-    let mut is_read = false;
-    loop {
-        line.clear();
-        match bufreader.read_line(&mut line) {
-            Ok(_bytes_read) => {
-                if line.contains("Name") || line.contains("PID") {
-                    println!("{line}");
-                    is_read = true;
-                } else if is_read {
-                    break;
+                        processes.push(proc)
+                    }
+                    Err(_err) => {
+                        continue;
+                    }
                 }
             }
             Err(error) => {
-                println!("error happened: {error}");
-                break;
+                panic!("fuh: {error}")
+            }
+        };
+    }
+
+    Ok(processes)
+}
+
+fn read_name(path: PathBuf) -> Result<String, Error> {
+    let pname = match File::open(path) {
+        Ok(file) => {
+            let mut bufreader = BufReader::new(file);
+            let mut line = String::new(); //LA DONNE LUS EST STOCKE DANS LINE IM SO DUMB
+            loop {
+                line.clear();
+                match bufreader.read_line(&mut line) {
+                    Ok(_bytes_read) => {
+                        if line.contains("Name") {
+                            let return_s: &String = &line;
+                            break return_s.to_owned();
+                        } else {
+                            break "coulnd read name".to_owned();
+                        }
+                    }
+
+                    Err(_err) => continue,
+                };
             }
         }
-    }
+        Err(_err) => {
+            panic!("COULDNT OPEN IT: {_err}");
+        }
+    };
+    Ok(pname)
 }
