@@ -30,11 +30,7 @@ fn output(processes: Vec<Process>) {
 }
 fn proc_list() -> Result<Vec<Process>, Error> {
     let mut processes: Vec<Process> = Vec::new();
-    let folders = if let Ok(readir) = read_dir("/proc/") {
-        readir
-    } else {
-        panic!("shit");
-    };
+    let folders = read_dir("/proc/")?; //yeah this is really practical
     for dir in folders {
         match dir {
             Ok(dir) => {
@@ -84,7 +80,8 @@ fn read_name(path: PathBuf) -> Result<String, Error> {
             }
         }
         Err(_err) => {
-            panic!("COULDNT OPEN IT: {_err}");
+            panic!("COULDNT OPEN IT: {_err}"); //i tried returning the error, it said the arms have
+            //differensts type... it works man ill just leave this.
         }
     };
     Ok(pname)
